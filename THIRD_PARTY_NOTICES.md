@@ -56,7 +56,7 @@ The 33 selectable tracks and ambience clips below are original game audio by Tob
 
 ## Game sound effects
 
-The following small PCM WAV effects were extracted from the original game audio bank. Original sound resource names are preserved. They are also excluded from the code license.
+The following small PCM WAV effects were extracted from the original game audio bank. Original sound resource names are preserved. Sample levels are normalized for audibility without changing pitch or duration. They are also excluded from the code license.
 
 - `docs/assets/sfx/select.wav`: button confirmation.
 - `docs/assets/sfx/movemenu.wav`: answer selection.

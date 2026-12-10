@@ -1,20 +1,28 @@
-// Original UNDERTALE button, healing and player-hurt effects, decoded once per page.
+// Original, level-normalized UT effects. HTMLAudio plays directly in the click gesture.
 (() => {
- const base=new URL('assets/sfx/',document.currentScript.src),files={select:'select.wav',move:'movemenu.wav',heal:'heal_c.wav',hurt:'hurt1_c.wav'};
- let prefs={enabled:true,volume:45};try{prefs={...prefs,...JSON.parse(localStorage.getItem('c-underground-sfx')||'{}')}}catch{}prefs.volume=Math.max(0,Math.min(100,Number(prefs.volume)||0));
- let context,master,compressor,unlocked=false,lastClick=0;const buffers=new Map(),active=new Map();
- function graph(){if(context)return context;context=new(window.AudioContext||window.webkitAudioContext)();master=context.createGain();master.gain.value=prefs.volume/100*.65;compressor=context.createDynamicsCompressor();compressor.threshold.value=-10;compressor.ratio.value=8;compressor.attack.value=.003;compressor.release.value=.15;master.connect(compressor);compressor.connect(context.destination);return context}
- function load(name){if(!buffers.has(name))buffers.set(name,fetch(new URL(files[name],base)).then(r=>{if(!r.ok)throw Error('Sound not found');return r.arrayBuffer()}).then(b=>graph().decodeAudioData(b)));return buffers.get(name)}
- function stop(){for(const node of active.keys()){try{node.stop()}catch{}}active.clear()}
- function persist(){try{localStorage.setItem('c-underground-sfx',JSON.stringify(prefs))}catch{}}
- function label(){const button=document.querySelector('#sound');if(button){button.textContent='音效：'+(prefs.enabled?'开':'关');button.setAttribute('aria-pressed',String(prefs.enabled))}const slider=document.querySelector('#sfxVolume');if(slider)slider.value=prefs.volume;const value=document.querySelector('#sfxValue');if(value)value.textContent=prefs.volume+'%'}
- function unlock(){if(unlocked)return;try{graph().resume();unlocked=true;if(prefs.enabled)Object.keys(files).forEach(k=>load(k).catch(()=>{}))}catch{}}
- async function play(name){if(!files[name]||!prefs.enabled||!prefs.volume||document.hidden)return;unlock();if(!context)return;if(['select','move'].includes(name)){const now=performance.now();if(now-lastClick<45)return;lastClick=now}else stop();try{const buffer=await load(name);if(!prefs.enabled||!prefs.volume||document.hidden)return;await context.resume();const node=context.createBufferSource(),gain=context.createGain();node.buffer=buffer;gain.gain.value=name==='hurt' ? .6 : name==='heal' ? .85 : .55;node.connect(gain);gain.connect(master);active.set(node,name);node.onended=()=>{active.delete(node);node.disconnect();gain.disconnect()};node.start();window.dispatchEvent(new CustomEvent('quest-sfx-played',{detail:{name}}))}catch{buffers.delete(name)}}
- window.CQuestSFX={play,get settings(){return {...prefs}},setEnabled(value){prefs.enabled=!!value;if(!prefs.enabled)stop();persist();label()}};
- const button=document.querySelector('#sound');if(button)button.onclick=()=>{unlock();window.CQuestSFX.setEnabled(!prefs.enabled);if(prefs.enabled)play('select')};
- const panel=document.createElement('div');panel.className='sfx-settings';panel.innerHTML='<label for="sfxVolume">游戏音效 <span id="sfxValue"></span></label><input id="sfxVolume" aria-label="游戏音效音量" type="range" min="0" max="100"><small>点击 · 原版选中音 / 答对 · 回血 / 答错 · 受伤</small>';document.querySelector('.music-panel')?.append(panel);
- document.querySelector('#sfxVolume')?.addEventListener('input',e=>{prefs.volume=Number(e.target.value);if(master)master.gain.setValueAtTime(prefs.volume/100*.65,context.currentTime);persist();label()});
- document.addEventListener('pointerdown',unlock,{capture:true});document.addEventListener('keydown',unlock,{capture:true});document.addEventListener('click',e=>{const b=e.target.closest?.('button');if(!b||b.disabled||b.id==='sound')return;play(b.matches('[data-choice],[data-exam]')?'move':'select')},true);
+ const VERSION='20261210-audiofix2',base=new URL('assets/sfx/',document.currentScript.src),files={select:'select.wav',move:'movemenu.wav',heal:'heal_c.wav',hurt:'hurt1_c.wav'},names={select:'点击',move:'选中',heal:'回血',hurt:'受伤'};
+ let prefs={enabled:true,volume:60};try{prefs={...prefs,...JSON.parse(localStorage.getItem('c-underground-sfx')||'{}')}}catch{}prefs.volume=Number.isFinite(Number(prefs.volume))?Math.max(0,Math.min(100,Number(prefs.volume))):60;
+ const clips=new Map();let lastPlayed='',lastError='',lastClick=0,playing=false,sequence=0;
+ const persist=()=>{try{localStorage.setItem('c-underground-sfx',JSON.stringify(prefs))}catch{}};
+ function stop(){sequence++;for(const a of clips.values()){a.pause();try{a.currentTime=0}catch{}}playing=false}
+ function label(){const b=document.querySelector('#sound');if(b){b.textContent='音效：'+(prefs.enabled?'开':'关');b.setAttribute('aria-pressed',String(prefs.enabled))}const slider=document.querySelector('#sfxVolume');if(slider)slider.value=prefs.volume;const value=document.querySelector('#sfxValue');if(value)value.textContent=prefs.volume+'%';const status=document.querySelector('#sfxStatus');if(status)status.textContent=lastError||(!prefs.enabled?'音效已关闭':!prefs.volume?'音效音量为0':playing?'正在播放：'+names[lastPlayed]:'音效就绪 · 点击下方试听')}
+ function clip(name){if(!clips.has(name)){const url=new URL(files[name],base);url.searchParams.set('v',VERSION);const a=new Audio(url.href);a.preload='auto';a.dataset.effect=name;a.hidden=true;document.body.append(a);a.onended=()=>{if(lastPlayed===name){playing=false;label()}};a.onerror=()=>{lastError='音效文件加载失败，请刷新后再试听。';label()};clips.set(name,a)}return clips.get(name)}
+ function play(name,{preview=false}={}){
+  if(!files[name]||document.hidden||(!preview&&(!prefs.enabled||!prefs.volume)))return Promise.resolve(false);
+  if(preview){prefs.enabled=true;if(!prefs.volume)prefs.volume=60;persist()}
+  if(['select','move'].includes(name)&&!preview){const now=performance.now();if(now-lastClick<30)return Promise.resolve(false);lastClick=now}
+  if(!['select','move'].includes(name)||preview)stop();
+  const a=clip(name),token=sequence;a.volume=prefs.volume/100;a.muted=false;try{a.currentTime=0}catch{}lastError='';lastPlayed=name;
+  // Do not await fetching/decoding or AudioContext.resume() before this call.
+  const promise=a.play();label();return Promise.resolve(promise).then(()=>{if(token!==sequence||!prefs.enabled){a.pause();return false}playing=true;label();window.dispatchEvent(new CustomEvent('quest-sfx-played',{detail:{name,transport:'html-audio'}}));return true}).catch(e=>{if(token!==sequence||e.name==='AbortError')return false;playing=false;lastError=e.name==='NotAllowedError'?'浏览器尚未允许声音，请点击下方试听按钮开启。':'播放失败，请点击下方试听重试。';label();return false});
+ }
+ window.CQuestSFX={play,get settings(){return {...prefs}},get status(){const a=clips.get(lastPlayed);return {lastPlayed,lastError,playing,paused:a?.paused??true,currentTime:a?.currentTime??0,volume:a?.volume??0,muted:a?.muted??false}},setEnabled(v){prefs.enabled=!!v;if(!prefs.enabled)stop();persist();label()}};
+ const panel=document.createElement('div');panel.className='sfx-settings';panel.innerHTML='<label for="sfxVolume">游戏音效 <span id="sfxValue"></span></label><input id="sfxVolume" aria-label="游戏音效音量" type="range" min="0" max="100"><small id="sfxStatus" role="status"></small><div class="sfx-preview"><button data-sfx-preview="select">试听点击</button><button data-sfx-preview="heal">试听回血</button><button data-sfx-preview="hurt">试听受伤</button></div><small>试听会开启音效；音乐与音效可分别静音。</small>';document.querySelector('.music-panel')?.append(panel);
+ document.querySelector('#sound').onclick=()=>{window.CQuestSFX.setEnabled(!prefs.enabled);if(prefs.enabled)play('select')};
+ document.querySelector('#sfxVolume').oninput=e=>{prefs.volume=Number(e.target.value);for(const a of clips.values())a.volume=prefs.volume/100;if(!prefs.volume)stop();persist();label()};
+ document.querySelectorAll('[data-sfx-preview]').forEach(b=>b.onclick=()=>play(b.dataset.sfxPreview,{preview:true}));
+ function warm(){for(const name of Object.keys(files))clip(name)}document.addEventListener('pointerdown',warm,{once:true,capture:true});document.addEventListener('keydown',warm,{once:true,capture:true});
+ document.addEventListener('click',e=>{const b=e.target.closest?.('button');if(!b||b.disabled||b.id==='sound'||b.hasAttribute('data-sfx-preview'))return;play(b.matches('[data-choice],[data-exam]')?'move':'select')},true);
  window.addEventListener('quest-feedback',e=>{if(typeof e.detail?.correct==='boolean')play(e.detail.correct?'heal':'hurt')});
  window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==document.querySelector('.gaster-modal iframe')?.contentWindow||e.data?.kind!=='cquest-sfx'||!files[e.data.sound])return;play(e.data.sound)});
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});label();

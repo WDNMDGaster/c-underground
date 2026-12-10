@@ -1,30 +1,43 @@
-// UNDERTALE fan-project soundtrack. Original assets retain their original rights.
+// UNDERTALE fan project. Scene following and manual track choice are separate controls.
 (() => {
- const {tracks,pools}=CQuestMusicCatalog;
- let prefs={enabled:true,volume:22,mode:'auto'};
- try{prefs={...prefs,...JSON.parse(localStorage.getItem('c-underground-music')||'{}')}}catch{}
- prefs.volume=Number.isFinite(Number(prefs.volume))?Math.max(0,Math.min(100,Number(prefs.volume))):22;
+ const {tracks,pools}=CQuestMusicCatalog,VERSION='20261210-audiofix2';
+ let stored={};try{stored=JSON.parse(localStorage.getItem('c-underground-music')||'{}')||{}}catch{}
+ let prefs={enabled:true,volume:22,mode:'auto',followScene:true,...stored,policyVersion:2};
+ if(stored.policyVersion!==2){prefs.followScene=true;prefs.mode='auto'}
+ prefs.followScene=prefs.followScene!==false;prefs.volume=Number.isFinite(Number(prefs.volume))?Math.max(0,Math.min(100,Number(prefs.volume))):22;
  if(!['auto','shuffle'].includes(prefs.mode)&&!tracks[prefs.mode])prefs.mode='auto';
- let unlocked=false,current='',context='',fade=null,failed=false,gasterActive=false,generation=0;
+ // A new page is a new scene: only explicitly pinned music survives navigation.
+ if(prefs.followScene)prefs.mode='auto';
+ let unlocked=false,current='',lastScene='',activeScene=null,fade=null,failed=false,gasterActive=false,generation=0;
  const audio=new Audio();audio.preload='none';audio.id='backgroundMusic';audio.hidden=true;document.body.append(audio);
  const panel=document.createElement('section');panel.className='music-panel';panel.setAttribute('aria-label','背景音乐控制');
- panel.innerHTML=`<div class="music-top"><span>♫ UNDERTALE / ${Object.keys(tracks).length} 首曲目</span><button id="musicToggle"></button></div><div id="musicNow" aria-live="polite"></div><div class="music-controls"><label for="musicVolume">音量 <span id="volumeValue"></span></label><input id="musicVolume" type="range" min="0" max="100" step="1"><label for="musicMode" class="sr-only">选择背景音乐</label><select id="musicMode"><option value="auto">场景歌单 · 自动轮播</option><option value="shuffle">全部曲目 · 随机轮播</option><optgroup label="单曲循环">${Object.entries(tracks).map(([id,t])=>`<option value="${id}">${t[0]}</option>`).join('')}</optgroup></select></div><div class="music-transport"><button id="musicPrev" aria-label="上一首背景音乐">上一首</button><span id="musicQueue"></span><button id="musicNext" aria-label="下一首背景音乐">下一首</button></div>`;
+ panel.innerHTML=`<div class="music-top"><span>♫ UNDERTALE / ${Object.keys(tracks).length} 首曲目</span><button id="musicToggle"></button></div><label class="music-follow"><input id="musicFollowScene" type="checkbox"> 跟随当前场景自动切歌</label><div id="musicScene" class="music-scene"></div><div id="musicNow" aria-live="polite"></div><div class="music-controls"><label for="musicVolume">音乐 <span id="volumeValue"></span></label><input id="musicVolume" type="range" min="0" max="100"><label for="musicMode" class="sr-only">手动选择音乐</label><select id="musicMode"><option value="auto">恢复当前场景歌单</option><option value="shuffle">当前场景内随机选曲</option><optgroup label="手动选曲">${Object.entries(tracks).map(([id,t])=>`<option value="${id}">${t[0]}</option>`).join('')}</optgroup></select></div><p class="music-policy" id="musicPolicy"></p><div class="music-transport"><button id="musicPrev" aria-label="上一首背景音乐">上一首</button><span id="musicQueue"></span><button id="musicNext" aria-label="下一首背景音乐">下一首</button></div>`;
  document.querySelector('aside').append(panel);
- const $=s=>document.querySelector(s),toggle=$('#musicToggle'),label=$('#musicNow'),volume=$('#musicVolume'),mode=$('#musicMode');volume.value=prefs.volume;mode.value=prefs.mode;
+ const $=s=>document.querySelector(s),toggle=$('#musicToggle'),label=$('#musicNow'),volume=$('#musicVolume'),mode=$('#musicMode'),follow=$('#musicFollowScene');volume.value=prefs.volume;mode.value=prefs.mode;follow.checked=prefs.followScene;
  const persist=()=>{try{localStorage.setItem('c-underground-music',JSON.stringify(prefs))}catch{}};
- function scene(){if(prefs.mode!=='auto')return prefs.mode;if(gasterActive)return 'gaster';if(view==='review'||view==='cheat')return 'review';if(view==='exam')return state.exam?(state.exam.done?'examDone':'examRunning'):'examIntro';if(view!=='lesson')return 'map';if(tab==='code')return 'code';return ['ruins','ruins','snow','snow','water','lab','hot','last'][chapter]}
- function queue(){const key=scene();return prefs.mode==='shuffle'?Object.keys(tracks).filter(k=>!['focus','gaster'].includes(k)):pools[key]&&prefs.mode==='auto'?pools[key]:[key]}
- const targetVolume=()=>prefs.volume/100*(gasterActive ? .5 : view==='exam'&&state.exam&&!state.exam.done ? .55 : 1);
- function updateLabel(){toggle.textContent=prefs.enabled?(unlocked?'暂停音乐':'播放音乐'):'播放音乐';toggle.setAttribute('aria-pressed',String(prefs.enabled&&unlocked));$('#volumeValue').textContent=prefs.volume+'%';const q=queue();$('#musicQueue').textContent=prefs.mode==='auto'?`场景歌单 · ${q.length} 首`:prefs.mode==='shuffle'?`随机曲库 · ${q.length} 首`:'单曲循环';label.textContent=failed?'音乐未能播放，点击“播放音乐”重试':!prefs.enabled?'已暂停 · 保留当前播放位置':!unlocked?'点击页面开始音乐 · 默认轻声播放':document.hidden?'页面在后台 · 音乐已暂停':tracks[current||q[0]][0]}
- function fadeIn(){clearInterval(fade);const token=++generation;audio.volume=0;audio.play().then(()=>{if(token!==generation)return;failed=false;updateLabel();fade=setInterval(()=>{const goal=targetVolume();audio.volume=Math.min(goal,audio.volume+.025);if(audio.volume>=goal){clearInterval(fade);fade=null}},60)}).catch(e=>{if(token!==generation||e.name==='AbortError')return;failed=true;updateLabel()})}
- function choose(id){clearInterval(fade);fade=null;generation++;audio.pause();current=id;failed=false;audio.src='assets/music/'+tracks[id][1];audio.loop=!['auto','shuffle'].includes(prefs.mode);if(prefs.enabled&&unlocked&&!document.hidden)fadeIn()}
- function sync(){const next=scene();if(context!==next){context=next;choose(queue()[0])}if(!prefs.enabled||!unlocked||document.hidden){clearInterval(fade);fade=null;generation++;audio.pause();updateLabel();return}if(audio.paused)fadeIn();else if(!fade)audio.volume=targetVolume();updateLabel()}
- function next(step=1){const manual=!['auto','shuffle'].includes(prefs.mode),q=manual?Object.keys(tracks):queue();let id;if(prefs.mode==='shuffle'){const candidates=q.filter(k=>k!==current);id=candidates[Math.floor(Math.random()*candidates.length)]||q[0]}else id=q[(Math.max(0,q.indexOf(current))+step+q.length)%q.length];if(manual){prefs.mode=id;mode.value=id;context=scene();persist()}choose(id);updateLabel()}
+ function scene(){
+  if(gasterActive)return {id:'gaster',pool:'gaster',name:'Gaster · 隐藏档案室'};
+  if(view==='map')return {id:'map',pool:'map',name:'地下世界地图'};
+  if(view==='review')return {id:'review',pool:'review',name:'错题补给站'};
+  if(view==='cheat')return {id:'cheat',pool:'cheat',name:'考前速查 · 安静阅读'};
+  if(view==='exam'){const pool=state.exam?(state.exam.done?'examDone':'examRunning'):'examIntro';return {id:pool,pool,name:state.exam?(state.exam.done?'模拟考 · 结果':'模拟考 · 专注作答'):'最后的走廊 · 试炼准备'}}
+  const area=['ruins','ruins','snow','snow','water','lab','hot','last'][chapter]||'ruins',who=COURSE[chapter]?.who||'toriel';
+  const pool=tab==='quiz'?({toriel:'torielQuiz',papyrus:'papyrusQuiz',sans:'sansQuiz',alphys:chapter===6?'hotQuiz':'labQuiz'}[who]):tab==='code'?area+'Code':area;
+  return {id:`lesson:${chapter}:${tab}`,pool,name:`${COURSE[chapter]?.name||'关卡'} · ${tab==='quiz'?'知识试炼':tab==='code'?'编程练习':'学习讲解'}`};
+ }
+ function queue(){if(tracks[prefs.mode])return [prefs.mode];const pool=pools[activeScene?.pool]||pools.map;return prefs.mode==='shuffle'&&!prefs.followScene?Object.keys(tracks).filter(k=>!['focus','gaster'].includes(k)):pool}
+ const targetVolume=()=>prefs.volume/100*(gasterActive ? .5 : view==='exam'&&state.exam&&!state.exam.done ? .55 : tab==='code'&&view==='lesson' ? .75 : 1);
+ function updateLabel(){toggle.textContent=prefs.enabled?(unlocked?'暂停音乐':'播放音乐'):'播放音乐';toggle.setAttribute('aria-pressed',String(prefs.enabled&&unlocked));follow.checked=prefs.followScene;mode.value=prefs.mode;$('#volumeValue').textContent=prefs.volume+'%';$('#musicScene').textContent='当前场景：'+(activeScene?.name||'地图');$('#musicPolicy').textContent=prefs.followScene?(tracks[prefs.mode]?'本界面用你选的歌；切换界面后恢复场景配乐。':'切换界面会自动匹配；也可随时手选一首。'):'已固定手动音乐，不随界面变化。';$('#musicQueue').textContent=tracks[prefs.mode]?'手选 · 单曲循环':`场景歌单 · ${queue().length} 首`;label.textContent=failed?'播放受阻，点“播放音乐”重试':!prefs.enabled?'已暂停':!unlocked?'点击页面开始音乐':document.hidden?'页面在后台 · 已暂停':tracks[current||queue()[0]][0]}
+ function clearFade(){clearInterval(fade);fade=null}
+ function fadeIn(){clearFade();const token=++generation;audio.volume=0;audio.play().then(()=>{if(token!==generation)return;failed=false;updateLabel();fade=setInterval(()=>{audio.volume=Math.min(targetVolume(),audio.volume+.03);if(audio.volume>=targetVolume())clearFade()},45)}).catch(e=>{if(token!==generation||e.name==='AbortError')return;failed=true;updateLabel()})}
+ function choose(id){clearFade();generation++;audio.pause();current=id;failed=false;const url=new URL('assets/music/'+tracks[id][1],location.href);url.searchParams.set('v',VERSION);audio.src=url.href;audio.loop=!!tracks[prefs.mode];if(prefs.enabled&&unlocked&&!document.hidden)fadeIn()}
+ function sync(){const s=scene();activeScene=s;if(lastScene!==s.id){lastScene=s.id;if(prefs.followScene){prefs.mode='auto';choose((pools[s.pool]||pools.map)[0]);persist()}else if(!current)choose(queue()[0])}if(!current)choose(queue()[0]);if(!prefs.enabled||!unlocked||document.hidden){clearFade();generation++;audio.pause();updateLabel();return}if(audio.paused)fadeIn();else if(!fade)audio.volume=targetVolume();updateLabel()}
+ function next(step=1){const manual=!!tracks[prefs.mode],q=manual?Object.keys(tracks):queue();let id;if(prefs.mode==='shuffle'){const candidates=q.filter(k=>k!==current);id=candidates[Math.floor(Math.random()*candidates.length)]||q[0]}else id=q[(Math.max(0,q.indexOf(current))+step+q.length)%q.length];if(manual)prefs.mode=id;choose(id);persist();updateLabel()}
  toggle.onclick=()=>{prefs.enabled=!(prefs.enabled&&unlocked&&!failed);unlocked=true;failed=false;persist();sync()};
- volume.oninput=()=>{prefs.volume=Number(volume.value);clearInterval(fade);fade=null;audio.volume=targetVolume();persist();updateLabel()};
- mode.onchange=()=>{prefs.mode=mode.value;unlocked=true;prefs.enabled=true;persist();sync()};
- $('#musicNext').onclick=()=>{unlocked=true;prefs.enabled=true;next(1);persist()};$('#musicPrev').onclick=()=>{unlocked=true;prefs.enabled=true;next(-1);persist()};audio.addEventListener('ended',()=>{if(prefs.enabled)next(1)});
- function unlock(e){if(e.target.closest?.('#musicToggle'))return;unlocked=true;sync();document.removeEventListener('pointerdown',unlock);document.removeEventListener('keydown',unlock)}document.addEventListener('pointerdown',unlock);document.addEventListener('keydown',unlock);
- document.addEventListener('visibilitychange',sync);window.addEventListener('gaster-room',e=>{gasterActive=!!e.detail?.active;sync()});audio.addEventListener('error',()=>{failed=true;updateLabel()});new MutationObserver(sync).observe($('#main'),{childList:true});
- const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('c-underground-audio'):null;if(channel){audio.addEventListener('playing',()=>channel.postMessage('playing'));channel.onmessage=()=>{prefs.enabled=false;clearInterval(fade);fade=null;generation++;audio.pause();updateLabel()}}sync();
+ volume.oninput=()=>{prefs.volume=Number(volume.value);clearFade();audio.volume=targetVolume();persist();updateLabel()};
+ mode.onchange=()=>{prefs.mode=mode.value;unlocked=true;prefs.enabled=true;if(prefs.mode==='auto')prefs.followScene=true;activeScene=scene();choose(queue()[0]);persist();updateLabel()};
+ follow.onchange=()=>{prefs.followScene=follow.checked;if(prefs.followScene){prefs.mode='auto';activeScene=scene();choose((pools[activeScene.pool]||pools.map)[0])}else if(prefs.mode==='auto'){prefs.mode=current||queue()[0];audio.loop=true}persist();updateLabel()};
+ $('#musicNext').onclick=()=>{unlocked=true;prefs.enabled=true;next(1)};$('#musicPrev').onclick=()=>{unlocked=true;prefs.enabled=true;next(-1)};audio.addEventListener('ended',()=>{if(prefs.enabled)next(1)});
+ function unlock(e){if(e?.target?.closest?.('#musicToggle'))return;unlocked=true;sync()}document.addEventListener('pointerdown',unlock,{once:true});document.addEventListener('keydown',unlock,{once:true});document.addEventListener('click',e=>{if(!unlocked&&e.target.closest?.('button')?.id!=='musicToggle')unlock(e)},true);
+ document.addEventListener('visibilitychange',sync);window.addEventListener('quest-scene',sync);window.addEventListener('gaster-room',e=>{gasterActive=!!e.detail?.active;sync()});audio.addEventListener('error',()=>{failed=true;updateLabel()});new MutationObserver(sync).observe($('#main'),{childList:true});sync();
 })();
