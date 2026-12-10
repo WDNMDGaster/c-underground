@@ -1,0 +1,1 @@
+(() => {document.addEventListener('click',e=>{const b=e.target.closest?.('button');if(!b||b.disabled||parent===window)return;parent.postMessage({kind:'cquest-sfx',sound:b.matches('[data-pick]')?'move':'select'},location.origin)},true)})();

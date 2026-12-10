@@ -18,17 +18,50 @@ No complete game archive, executable, save file or texture atlas is included. Th
 
 ## Soundtrack files
 
-The following original game audio files are used for scene-based background music. The original soundtrack is by Toby Fox. File names are preserved as asset identifiers; scene captions are for the learning interface.
+The 33 selectable tracks and ambience clips below are original game audio by Toby Fox. Scene captions are learning-interface labels. Music is loaded on demand, not downloaded as an entire playlist.
 
-- `docs/assets/music/mus_menu0.ogg`
-- `docs/assets/music/mus_ruins.ogg`
-- `docs/assets/music/mus_snowy.ogg`
-- `docs/assets/music/mus_waterfall.ogg`
-- `docs/assets/music/mus_alphysfix.ogg`
-- `docs/assets/music/mus_core_ambience.ogg`
-- `docs/assets/music/mus_battle1.ogg`
-- `docs/assets/music/mus_shop.ogg`
-- `docs/assets/music/mus_st_him.ogg`
+- `docs/assets/music/mus_menu0.ogg` — Start Menu · 出发
+- `docs/assets/music/mus_ruins.ogg` — Ruins · 遗迹
+- `docs/assets/music/mus_snowy.ogg` — Snowy · 雪镇
+- `docs/assets/music/mus_waterfall.ogg` — Waterfall · 瀑布
+- `docs/assets/music/mus_lab.ogg` — Alphys · 实验室主题
+- `docs/assets/music/mus_core_ambience.ogg` — CORE Ambience · 专注环境音
+- `docs/assets/music/mus_battle1.ogg` — Enemy Approaching · 遭遇战
+- `docs/assets/music/mus_shop.ogg` — Shop · 补给店
+- `docs/assets/music/mus_st_him.ogg` — 隐藏房间 · 环境音
+- `docs/assets/music/mus_house1.ogg` — Home · 温暖的家
+- `docs/assets/music/mus_house2.ogg` — Home · 音乐盒
+- `docs/assets/music/mus_fallendown2.ogg` — Fallen Down · 重逢
+- `docs/assets/music/mus_town.ogg` — Snowdin Town · 雪镇街道
+- `docs/assets/music/mus_muscle.ogg` — sans. · 休息一下
+- `docs/assets/music/mus_papyrus.ogg` — Nyeh Heh Heh! · 骷髅兄弟
+- `docs/assets/music/mus_anothermedium.ogg` — Another Medium · 热域
+- `docs/assets/music/mus_core.ogg` — CORE · 核心
+- `docs/assets/music/mus_hotel.ogg` — Hotel · 中场休息
+- `docs/assets/music/mus_temshop.ogg` — Tem Shop · 特米商店
+- `docs/assets/music/mus_birdsong.ogg` — 小鸟的旅程
+- `docs/assets/music/mus_napstachords.ogg` — Chill · 幽灵音乐
+- `docs/assets/music/mus_piano.ogg` — 钢琴段落 · Piano
+- `docs/assets/music/mus_date.ogg` — Dating Start! · 轻快时刻
+- `docs/assets/music/mus_reunited.ogg` — Reunited · 再次相聚
+- `docs/assets/music/mus_boss1.ogg` — Heartache · 遗迹试炼
+- `docs/assets/music/mus_papyrusboss.ogg` — Bonetrousle · 骨头试炼
+- `docs/assets/music/mus_ghostbattle.ogg` — Ghost Fight · 幽灵试炼
+- `docs/assets/music/mus_zz_megalovania.ogg` — MEGALOVANIA · 决心
+- `docs/assets/music/mus_sansdate.ogg` — It’s Raining Somewhere Else · 安静的谈话
+- `docs/assets/music/mus_ruinspiano.ogg` — 遗迹 · 钢琴变奏
+- `docs/assets/music/mus_waterquiet.ogg` — 瀑布 · 安静段落
+- `docs/assets/music/mus_mystery.ogg` — 神秘房间 · Mystery
+- `docs/assets/music/mus_dogsong.ogg` — Dogsong · 小狗时刻
+
+## Game sound effects
+
+The following small PCM WAV effects were extracted from the original game audio bank. Original sound resource names are preserved. They are also excluded from the code license.
+
+- `docs/assets/sfx/select.wav`: button confirmation.
+- `docs/assets/sfx/movemenu.wav`: answer selection.
+- `docs/assets/sfx/heal_c.wav`: healing / correct-answer feedback.
+- `docs/assets/sfx/hurt1_c.wav`: player hurt / incorrect-answer feedback.
 
 ## License boundary
 
