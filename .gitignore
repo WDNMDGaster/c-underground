@@ -1,0 +1,16 @@
+node_modules/
+.qa/
+.openai/
+*.exe
+*.o
+*.obj
+*.log
+*.tar
+*.tar.gz
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+private/
+backups/
