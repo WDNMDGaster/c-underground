@@ -14,3 +14,8 @@ node_modules/
 Thumbs.db
 private/
 backups/
+data.json
+data.json.tmp
+deepseek-data/
+docs/banks/
+*.pdf

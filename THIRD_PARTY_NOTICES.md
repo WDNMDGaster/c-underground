@@ -63,7 +63,11 @@ The following small PCM WAV effects were extracted from the original game audio 
 - `docs/assets/sfx/heal_c.wav`: healing / correct-answer feedback.
 - `docs/assets/sfx/hurt1_c.wav`: player hurt / incorrect-answer feedback.
 
-## License boundary
+## Fusion Pixel font
+
+`docs/assets/fonts/fusion-pixel-12px-monospaced-sc.woff2` is the Simplified Chinese monospaced 12px Fusion Pixel font, release 2026.11.10, from [TakWolf/fusion-pixel-font](https://github.com/TakWolf/fusion-pixel-font). It is distributed under SIL Open Font License 1.1, with the reserved font name Fusion Pixel. The font license is included as `docs/assets/fonts/OFL.txt`; upstream component licenses are preserved under `docs/assets/fonts/licenses/`. The font is excluded from this project's MIT license.
+
+## License scope
 
 **The MIT license in this repository does not cover these third-party images, audio, characters, names or other UNDERTALE intellectual property.** No ownership of those materials or permission from their rights holders is asserted. Attribution is not a grant of redistribution or commercial-use rights.
 
